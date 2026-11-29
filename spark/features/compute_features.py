@@ -153,8 +153,8 @@ if __name__ == "__main__":
     parser.add_argument("--week", type=int, default=8)
     parser.add_argument("--data-dir", default=os.getenv("STATIC_DIR", os.path.join(SPARK_DIR, "..", "data", "processed")))
     parser.add_argument("--out-dir", default=os.path.join(SPARK_DIR, "data", "features"))
-    parser.add_argument("--source", choices=["csv", "parquet", "hudi"], default="csv")
-    parser.add_argument("--students-file", default=None, help="csv or parquet with the 3 key columns")
+    parser.add_argument("--source", choices=["csv", "parquet", "hudi"], default=os.getenv("LEARNSIGHT_SOURCE", "csv"))
+    parser.add_argument("--students-file", default=os.getenv("LEARNSIGHT_STUDENTS_FILE") or None, help="csv or parquet with the 3 key columns")
     args = parser.parse_args()
     data_dir, week = args.data_dir, args.week
     spark = get_spark(args.source)
