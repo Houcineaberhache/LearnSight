@@ -49,5 +49,9 @@ if __name__ == "__main__":
     )
 
     os.makedirs(out_dir, exist_ok=True)
-    out.toPandas().to_csv(out_path, index=False)
+    import csv
+    with open(out_path, "w", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(out.columns)
+        writer.writerows([list(r) for r in out.collect()])
     print(f"scored {out.count()} enrollments -> {out_path}")

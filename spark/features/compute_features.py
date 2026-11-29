@@ -182,5 +182,9 @@ if __name__ == "__main__":
 
     os.makedirs(args.out_dir, exist_ok=True)
     out_path = os.path.join(args.out_dir, f"features_w{week}.csv")
-    feats.toPandas().to_csv(out_path, index=False)
+    import csv
+    with open(out_path, "w", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(feats.columns)
+        writer.writerows([list(r) for r in feats.collect()])
     print(f"saved: {out_path}")
