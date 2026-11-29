@@ -242,3 +242,6 @@ spark/data/
 # Spark job outputs (generated)
 spark/data/
 !spark/models/
+
+# Local Silver test sample (from Mohammed)
+data/silver_sample/

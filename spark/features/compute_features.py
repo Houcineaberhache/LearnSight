@@ -10,27 +10,68 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SPARK_DIR = os.path.abspath(os.path.join(HERE, ".."))  # spark/ locally, /opt/airflow/jobs in Docker
 
 
-def get_spark():
-    return (
+def get_spark(source="csv"):
+    builder = (
         SparkSession.builder.appName("learnsight-features")
         .master("local[2]")  # always local: the worker cannot see our files
         .config("spark.driver.memory", "3g")
         .config("spark.sql.shuffle.partitions", "8")
-        .getOrCreate()
     )
+    if source == "hudi":  # Silver tables are Hudi tables in MinIO (needs the DAG's --packages)
+        builder = (
+            builder.config("spark.serializer", "org.apache.spark.serializer.KryoSerializer")
+            .config("spark.sql.extensions", "org.apache.spark.sql.hudi.HoodieSparkSessionExtension")
+            .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.hudi.catalog.HoodieCatalog")
+            .config("spark.kryo.registrator", "org.apache.spark.HoodieSparkKryoRegistrar")
+            .config("spark.hadoop.fs.s3a.endpoint", os.getenv("MINIO_ENDPOINT", "http://minio:9000"))
+            .config("spark.hadoop.fs.s3a.access.key", os.getenv("MINIO_ROOT_USER", "learnsight"))
+            .config("spark.hadoop.fs.s3a.secret.key", os.getenv("MINIO_ROOT_PASSWORD", "learnsight123"))
+            .config("spark.hadoop.fs.s3a.path.style.access", "true")
+            .config("spark.hadoop.fs.s3a.connection.ssl.enabled", "false")
+            .config("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
+        )
+    return builder.getOrCreate()
+
+
+SILVER_TABLES = {
+    "studentRegistration": "silver_student_registration",
+    "studentVle": "silver_clics_vle",
+    "assessments": "silver_assessments",
+    "studentAssessment": "silver_evaluations",
+    "studentInfo": "silver_student_info",
+}
+SILVER_COLS = {
+    "studentRegistration": KEYS + ["date_registration", "date_unregistration"],
+    "studentVle": KEYS + ["date", "sum_click"],
+    "assessments": ["id_assessment", "code_module", "code_presentation", "date"],
+    "studentAssessment": ["id_assessment", "id_student", "date_submitted", "is_banked", "score"],
+    "studentInfo": KEYS + ["num_of_prev_attempts", "studied_credits"],
+}
+SOURCE = {"kind": "csv"}  # csv | parquet | hudi, set from --source
 
 
 def load_csv(spark, data_dir, name):
-    return spark.read.csv(f"{data_dir}/{name}.csv", header=True, inferSchema=True)
+    if SOURCE["kind"] == "csv":
+        return spark.read.csv(f"{data_dir}/{name}.csv", header=True, inferSchema=True)
+    path = f"{data_dir}/{SILVER_TABLES[name]}"
+    df = spark.read.format(SOURCE["kind"]).load(path).select(*SILVER_COLS[name])
+    if name == "studentAssessment":
+        df = df.withColumn("is_banked", F.col("is_banked").cast("int"))
+    return df
 
-def build_base(spark, data_dir, cutoff_week):
+def build_base(spark, data_dir, cutoff_week, students=None):
     cutoff_day = 7 * cutoff_week
     reg = load_csv(spark, data_dir, "studentRegistration")
-    labels = load_csv(spark, data_dir, "student_target_labels").select(*KEYS, "is_dropout")
+    if SOURCE["kind"] == "csv":
+        labels = load_csv(spark, data_dir, "student_target_labels").select(*KEYS, "is_dropout")
+        base = reg.join(labels, KEYS, "inner")
+    else:  # Silver has no labels: scoring only
+        base = reg.withColumn("is_dropout", F.lit(None).cast("int"))
+    if students is not None:
+        base = base.join(students.select(*KEYS).distinct(), KEYS, "left_semi")
 
     return (
-        reg.join(labels, KEYS, "inner")
-        .filter(F.col("date_registration").isNull() | (F.col("date_registration") <= cutoff_day))
+        base.filter(F.col("date_registration").isNull() | (F.col("date_registration") <= cutoff_day))
         .filter(F.col("date_unregistration").isNull() | (F.col("date_unregistration") >= cutoff_day))
         .select(*KEYS, "is_dropout")
         .withColumn("cutoff_week", F.lit(cutoff_week))
@@ -112,11 +153,22 @@ if __name__ == "__main__":
     parser.add_argument("--week", type=int, default=8)
     parser.add_argument("--data-dir", default=os.getenv("STATIC_DIR", os.path.join(SPARK_DIR, "..", "data", "processed")))
     parser.add_argument("--out-dir", default=os.path.join(SPARK_DIR, "data", "features"))
+    parser.add_argument("--source", choices=["csv", "parquet", "hudi"], default=os.getenv("LEARNSIGHT_SOURCE", "csv"))
+    parser.add_argument("--students-file", default=os.getenv("LEARNSIGHT_STUDENTS_FILE") or None, help="csv or parquet with the 3 key columns")
     args = parser.parse_args()
     data_dir, week = args.data_dir, args.week
-    spark = get_spark()
+    spark = get_spark(args.source)
+    SOURCE["kind"] = args.source
+    if args.source == "hudi":  # Silver lives in the MinIO bucket, not in --data-dir
+        sys.path.insert(0, os.path.join(SPARK_DIR, "..", "lakehouse", "jobs"))
+        from common import SILVER
+        data_dir = SILVER
+    students = None
+    if args.students_file:
+        sf = args.students_file
+        students = spark.read.csv(sf, header=True, inferSchema=True) if sf.endswith(".csv") else spark.read.parquet(sf)
     spark.sparkContext.setLogLevel("WARN")
-    base = build_base(spark, data_dir, week)
+    base = build_base(spark, data_dir, week, students)
     feats = add_vle_features(spark, data_dir, base, week)
     feats = add_assessment_features(spark, data_dir, feats, week)
     feats = add_trend_features(spark, data_dir, feats, week)
