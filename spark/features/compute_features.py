@@ -10,14 +10,27 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SPARK_DIR = os.path.abspath(os.path.join(HERE, ".."))  # spark/ locally, /opt/airflow/jobs in Docker
 
 
-def get_spark():
-    return (
+def get_spark(source="csv"):
+    builder = (
         SparkSession.builder.appName("learnsight-features")
         .master("local[2]")  # always local: the worker cannot see our files
         .config("spark.driver.memory", "3g")
         .config("spark.sql.shuffle.partitions", "8")
-        .getOrCreate()
     )
+    if source == "hudi":  # Silver tables are Hudi tables in MinIO (needs the DAG's --packages)
+        builder = (
+            builder.config("spark.serializer", "org.apache.spark.serializer.KryoSerializer")
+            .config("spark.sql.extensions", "org.apache.spark.sql.hudi.HoodieSparkSessionExtension")
+            .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.hudi.catalog.HoodieCatalog")
+            .config("spark.kryo.registrator", "org.apache.spark.HoodieSparkKryoRegistrar")
+            .config("spark.hadoop.fs.s3a.endpoint", os.getenv("MINIO_ENDPOINT", "http://minio:9000"))
+            .config("spark.hadoop.fs.s3a.access.key", os.getenv("MINIO_ROOT_USER", "learnsight"))
+            .config("spark.hadoop.fs.s3a.secret.key", os.getenv("MINIO_ROOT_PASSWORD", "learnsight123"))
+            .config("spark.hadoop.fs.s3a.path.style.access", "true")
+            .config("spark.hadoop.fs.s3a.connection.ssl.enabled", "false")
+            .config("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
+        )
+    return builder.getOrCreate()
 
 
 SILVER_TABLES = {
@@ -144,8 +157,12 @@ if __name__ == "__main__":
     parser.add_argument("--students-file", default=None, help="csv or parquet with the 3 key columns")
     args = parser.parse_args()
     data_dir, week = args.data_dir, args.week
-    spark = get_spark()
+    spark = get_spark(args.source)
     SOURCE["kind"] = args.source
+    if args.source == "hudi":  # Silver lives in the MinIO bucket, not in --data-dir
+        sys.path.insert(0, os.path.join(SPARK_DIR, "..", "lakehouse", "jobs"))
+        from common import SILVER
+        data_dir = SILVER
     students = None
     if args.students_file:
         sf = args.students_file
