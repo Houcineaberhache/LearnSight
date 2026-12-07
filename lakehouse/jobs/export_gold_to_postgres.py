@@ -5,7 +5,7 @@ Env: POSTGRES_HOST (postgres), POSTGRES_PORT (5432), POSTGRES_DB (learnsight), P
 import os
 from common import get_spark, GOLD
 
-GOLD_TABLES = ["gold_weekly_engagement", "gold_student_features", "gold_risk_predictions"]
+GOLD_TABLES = ["gold_weekly_engagement", "gold_student_dim", "gold_student_features", "gold_risk_predictions"]
 
 host = os.getenv("POSTGRES_HOST", "postgres")
 port = os.getenv("POSTGRES_PORT", "5432")
