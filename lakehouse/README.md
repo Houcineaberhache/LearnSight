@@ -12,6 +12,10 @@ Kafka -> **Bronze** (raw Parquet) -> **Silver** (Hudi, typed, deduplicated) -> *
 | Silver (static) | `silver_student_info` | module + presentation + student | profile columns, **no final_result** |
 | Gold | `gold_weekly_engagement` (`learnsight-gold`) | module + presentation + student + week | total_clicks, active_days, clicks_change_vs_prev_week, updated_at (week = floor(date/7)) |
 
+| Gold | `gold_student_dim` (`learnsight-gold`) | module + presentation + student | gender, region, age_band, highest_education, imd_band, disability, final_result, is_dropout, date_registration, date_unregistration (null = no recorded withdrawal date), module_presentation_length, updated_at |
+
+`gold_student_dim` is for the **dashboard only**: `final_result` / `is_dropout` is the ML target and must never be used as a feature.
+
 `gold_weekly_engagement` is **sparse**: only weeks with at least one click have a row. `clicks_change_vs_prev_week` compares with the previous *active* week.
 
 Note: `silver_clics_vle` is keyed on `event_id` because several clicks can share student+site+date.
