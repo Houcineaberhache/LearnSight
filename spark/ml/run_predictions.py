@@ -40,7 +40,8 @@ if __name__ == "__main__":
         "risk_score", F.round(vector_to_array("probability")[1], 4)
     )
 
-    w = Window.orderBy(F.col("risk_score").desc())
+    # quintiles inside each presentation (1 = highest risk); ties broken by module, then student id
+    w = Window.partitionBy("code_presentation").orderBy(F.col("risk_score").desc(), "code_module", "id_student")
     out = (
         scored.withColumn("risk_group", F.ntile(5).over(w))
         .withColumn("model_name", F.lit("RandomForest"))
