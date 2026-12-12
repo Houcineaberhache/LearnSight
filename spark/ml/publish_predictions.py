@@ -35,8 +35,10 @@ if __name__ == "__main__":
     parser.add_argument("--date", required=True, help="run date from Airflow (YYYY-MM-DD)")
     parser.add_argument("--week", type=int, default=8)
     parser.add_argument("--input", default=None)
+    parser.add_argument("--source", choices=["csv", "parquet", "hudi"], default=os.getenv("LEARNSIGHT_SOURCE", "csv"))
     args = parser.parse_args()
-    path = args.input or os.path.join(SPARK_DIR, "data", "predictions", f"scores_w{args.week}.csv")
+    suffix = "" if args.source == "csv" else f"_{args.source}"
+    path = args.input or os.path.join(SPARK_DIR, "data", "predictions", f"scores_w{args.week}{suffix}.csv")
 
     spark = get_spark()
     spark.sparkContext.setLogLevel("WARN")
