@@ -181,7 +181,8 @@ if __name__ == "__main__":
     ).show()
 
     os.makedirs(args.out_dir, exist_ok=True)
-    out_path = os.path.join(args.out_dir, f"features_w{week}.csv")
+    suffix = "" if args.source == "csv" else f"_{args.source}"
+    out_path = os.path.join(args.out_dir, f"features_w{week}{suffix}.csv")
     import csv
     with open(out_path, "w", newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
