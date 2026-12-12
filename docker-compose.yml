@@ -269,10 +269,11 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-learnsight}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-learnsight123}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
     networks:
       - learnsight-net
     healthcheck:
@@ -388,19 +389,17 @@ services:
     ports:
       - "8088:8088"
     environment:
-      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-changeme_superset_secret_key}
-      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-learnsight}:${POSTGRES_PASSWORD:-learnsight123}@postgres:5432/${POSTGRES_DB:-learnsight}
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-learnsight}:${POSTGRES_PASSWORD:-learnsight123}@postgres:5432/superset
     command: >
       bash -c "
         superset db upgrade &&
-        superset fab create-admin
-          --username admin
-          --firstname Admin
-          --lastname LearnSight
-          --email admin@learnsight.local
-          --password admin || true &&
+        (superset fab create-admin --username admin --firstname Admin --lastname LearnSight --email admin@learnsight.local --password admin || true) &&
         superset init &&
-        superset run -p 8088 --with-threads --reload --debugger
+        superset run -h 0.0.0.0 -p 8088 --with-threads
       "
     networks:
       - learnsight-net
+    volumes:
+      - ./docker/superset/superset_config.py:/app/pythonpath/superset_config.py:ro
