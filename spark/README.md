@@ -65,7 +65,7 @@ We use PR-AUC. A model guessing at random scores 0.163.
 
 Both models beat random guessing, but the signal is moderate: predicting dropout from the first 8 weeks is hard. The score is a ranking, not a probability. It tells us who to look at first and does not judge any student.
 
-In practice: the top 20% risk group dropped out 30.5% of the time, the bottom 20% only 6.4%.
+In practice (2014J, 8,879 students): the highest-risk group (20% of students) dropped out 30.5% of the time, the lowest-risk group 6.4%, against 16.3% overall.
 
 ## Setup (Windows)
 
