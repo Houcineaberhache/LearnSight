@@ -115,3 +115,29 @@ def test_no_submission_gives_null_score_not_zero(spark, data_dir):
     assert row["n_submitted"] == 0
     assert row["avg_score"] is None
     
+
+def trend_features(spark, data_dir, cutoff_week):
+    base = cf.build_base(spark, data_dir, cutoff_week)
+    return cf.add_trend_features(spark, data_dir, base, cutoff_week)
+
+
+def test_trend_compares_recent_weeks_with_earlier_weeks(spark, data_dir):
+    # cutoff week 4: recent = weeks 2-3 (1000 clicks), earlier = weeks 0-1 (15 clicks)
+    row = trend_features(spark, data_dir, 4).filter("id_student = 1").first()
+    assert row["clicks_trend"] == 492.5
+
+
+def test_weeks_inactive_counts_weeks_without_clicks(spark, data_dir):
+    feats = trend_features(spark, data_dir, 4)
+    assert feats.filter("id_student = 1").first()["weeks_inactive"] == 1
+    assert feats.filter("id_student = 4").first()["weeks_inactive"] == 4
+
+
+def test_trend_ignores_clicks_at_or_after_cutoff(spark, data_dir):
+    # the 1000 clicks on day 30 must only count once the cutoff moves past day 30
+    early = trend_features(spark, data_dir, 4).filter("id_student = 1").first()
+    late = trend_features(spark, data_dir, 5).filter("id_student = 1").first()
+    assert early["weeks_inactive"] == 1
+    assert late["weeks_inactive"] == 1
+    assert early["clicks_trend"] == 492.5
+    assert late["clicks_trend"] == 161.67
