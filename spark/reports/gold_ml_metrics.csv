@@ -1,0 +1,3 @@
+model_name,cutoff_week,test_period,pr_auc,roc_auc,precision,recall,f1,tp,fp,fn,tn
+LogisticRegression,8,2014J,0.2611,0.6711,0.2769,0.5169,0.3607,748,1953,699,5479
+RandomForest,8,2014J,0.2672,0.6836,0.2747,0.5923,0.3753,857,2263,590,5169

@@ -1,0 +1,11 @@
+model_name,feature,importance
+RandomForest,avg_score,0.4019
+RandomForest,n_missed,0.1227
+RandomForest,studied_credits,0.1136
+RandomForest,n_submitted,0.1114
+RandomForest,clicks_last_2w,0.0583
+RandomForest,active_days,0.0491
+RandomForest,clicks_trend,0.0475
+RandomForest,weeks_inactive,0.0474
+RandomForest,total_clicks,0.0387
+RandomForest,num_of_prev_attempts,0.0094
