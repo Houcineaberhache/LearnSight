@@ -3,7 +3,7 @@ import os
 
 from pyspark.ml import PipelineModel
 from pyspark.ml.functions import vector_to_array
-from pyspark.sql import SparkSession, Window, functions as F
+from pyspark.sql import SparkSession, functions as F
 
 KEYS = ["code_module", "code_presentation", "id_student"]
 
@@ -42,10 +42,15 @@ if __name__ == "__main__":
         "risk_score", F.round(vector_to_array("probability")[1], 4)
     )
 
-    # quintiles inside each presentation (1 = highest risk); ties broken by module, then student id
-    w = Window.partitionBy("code_presentation").orderBy(F.col("risk_score").desc(), "code_module", "id_student")
+    # risk groups use fixed cut-offs calibrated on the held-out presentation (2014J), so a group depends
+    # only on the score, never on which other students are in the batch (1 = highest risk)
+    with open(os.path.join(SPARK_DIR, "reports", f"risk_cutoffs_w{args.week}.csv")) as f:
+        cuts = [float(line.split(",")[1]) for line in f.read().splitlines()[1:] if line.strip()]
+    assert len(cuts) == 4 and cuts == sorted(cuts, reverse=True), f"bad cut-offs: {cuts}"
+    s = F.col("risk_score")
+    risk_group = F.when(s >= cuts[0], 1).when(s >= cuts[1], 2).when(s >= cuts[2], 3).when(s >= cuts[3], 4).otherwise(5)
     out = (
-        scored.withColumn("risk_group", F.ntile(5).over(w))
+        scored.withColumn("risk_group", risk_group)
         .withColumn("model_name", F.lit("RandomForest"))
         .withColumn("scored_on", F.lit(args.date))
         .select(*KEYS, "cutoff_week", "risk_score", "risk_group", "model_name", "scored_on")
