@@ -89,5 +89,6 @@ if __name__ == "__main__":
             fitted.write().overwrite().save(os.path.join(SPARK_DIR, "models", "rf_w8"))
             print("model saved: models/rf_w8")
 
-    pd.DataFrame(metrics_rows).to_csv(os.path.join(SPARK_DIR, "data", "predictions", "gold_ml_metrics.csv"), index=False)
-    print("metrics saved: data/predictions/gold_ml_metrics.csv")
+    os.makedirs(os.path.join(SPARK_DIR, "reports"), exist_ok=True)
+    pd.DataFrame(metrics_rows).to_csv(os.path.join(SPARK_DIR, "reports", "gold_ml_metrics.csv"), index=False)
+    print("metrics saved: reports/gold_ml_metrics.csv")

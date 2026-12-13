@@ -6,7 +6,7 @@ from pyspark.sql import SparkSession
 
 SPARK_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MODEL_DIR = os.path.join(SPARK_DIR, "models", "rf_w8")
-OUT_PATH = os.path.join(SPARK_DIR, "data", "predictions", "gold_feature_importance.csv")
+OUT_PATH = os.path.join(SPARK_DIR, "reports", "gold_feature_importance.csv")
 
 if __name__ == "__main__":
     spark = SparkSession.builder.appName("export-importance").master("local[2]").getOrCreate()
