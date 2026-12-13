@@ -85,6 +85,27 @@ export PYSPARK_PYTHON='<repo>\.venv\Scripts\python.exe'
 export PYSPARK_DRIVER_PYTHON='<repo>\.venv\Scripts\python.exe'
 ```
 
+## Output formats
+
+**Features** (`spark/data/features/features_w8.csv`): one row per enrollment still active at week W. Keys: `code_module`, `code_presentation`, `id_student`. Columns: `is_dropout` (the label, CSV mode only), `cutoff_week`, `total_clicks`, `active_days`, `clicks_last_2w`, `n_missed`, `n_submitted`, `avg_score`, `weeks_inactive`, `clicks_trend`, `num_of_prev_attempts`, `studied_credits`.
+
+**Scores** (`spark/data/predictions/scores_w8.csv`, and the Gold table `gold_risk_predictions`):
+
+| Column | Type | Meaning |
+|---|---|---|
+| `code_module`, `code_presentation` | text | Course and presentation |
+| `id_student` | integer | Student id |
+| `cutoff_week` | integer | Week W used for the prediction |
+| `risk_score` | float | Random Forest score, 4 decimals (a ranking, not a probability) |
+| `risk_group` | integer | 1 (highest risk) to 5 |
+| `model_name` | text | `RandomForest` |
+| `scored_on` | text | Run date (`--date`) |
+| `scored_at` | timestamp | Added by `publish_predictions.py` (Gold only) |
+
+In Gold, a row is identified by module, presentation, student and cutoff week, so rerunning the same week updates the rows instead of duplicating them.
+
+**Reports** (`spark/reports/`, committed): `gold_ml_metrics.csv` (`model_name, cutoff_week, test_period, pr_auc, roc_auc, precision, recall, f1, tp, fp, fn, tn`, one row per model), `gold_feature_importance.csv` (`model_name, feature, importance`) and `risk_cutoffs_w8.csv` (`risk_group, min_risk_score`).
+
 ## Known limitations
 
 - Unit tests cover the feature computation only (`spark/tests/test_features.py`, 9 tests). `train_model.py`, `run_predictions.py` and `publish_predictions.py` have no unit tests.
