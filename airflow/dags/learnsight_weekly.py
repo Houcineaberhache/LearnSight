@@ -125,7 +125,7 @@ def notify_failure(context) -> None:
     )
 
 
-def spark_job(task_id: str, script_path: str, owner: str) -> BashOperator:
+def spark_job(task_id: str, script_path: str, owner: str, env=None) -> BashOperator:
     """Crée une étape qui lance un script Spark via spark-submit, ou échoue en mode strict."""
     command = f"""
 set -euo pipefail
@@ -146,7 +146,7 @@ else
   fi
 fi
 """
-    return BashOperator(task_id=task_id, bash_command=command)
+    return BashOperator(task_id=task_id, bash_command=command, env=env, append_env=True)
 
 
 default_args = {
@@ -210,6 +210,13 @@ with DAG(
         "export_to_postgres", f"{LAKEHOUSE_DIR}/gold/export_to_postgres.py", "Étudiant 2"
     )
 
+    import_ml_reports = BashOperator(
+        task_id="import_ml_reports",
+        bash_command="python /opt/airflow/dashboard_scripts/import_ml_reports.py",
+        env={"ML_REPORTS_DIR": "/opt/airflow/jobs/reports"},
+        append_env=True,
+    )
+
     end = EmptyOperator(task_id="end")
 
     (
@@ -223,5 +230,6 @@ with DAG(
         >> publish_gold
         >> quality_checks
         >> export_to_postgres
+        >> import_ml_reports
         >> end
     )

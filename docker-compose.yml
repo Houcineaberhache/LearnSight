@@ -326,6 +326,7 @@ services:
       - ./airflow/dags:/opt/airflow/dags
       - ./airflow/tests:/opt/airflow/tests:ro
       - ./spark:/opt/airflow/jobs
+      - ./dashboard/scripts:/opt/airflow/dashboard_scripts:ro
       - ./lakehouse:/opt/airflow/lakehouse
       - ./data:/opt/data:ro
       - airflow_logs:/opt/airflow/logs
@@ -371,6 +372,7 @@ services:
       - ./airflow/dags:/opt/airflow/dags
       - ./airflow/tests:/opt/airflow/tests:ro
       - ./spark:/opt/airflow/jobs
+      - ./dashboard/scripts:/opt/airflow/dashboard_scripts:ro
       - ./lakehouse:/opt/airflow/lakehouse
       - ./data:/opt/data:ro
       - airflow_logs:/opt/airflow/logs

@@ -33,6 +33,7 @@ EXPECTED_ORDER = [
     "publish_gold",
     "quality_checks",
     "export_to_postgres",
+    "import_ml_reports",
     "end",
 ]
 
