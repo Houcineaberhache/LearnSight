@@ -210,6 +210,15 @@ with DAG(
         "export_to_postgres", f"{LAKEHOUSE_DIR}/gold/export_to_postgres.py", "Étudiant 2"
     )
 
+    init_dashboard_sample = BashOperator(
+        task_id="init_dashboard_sample",
+        bash_command="python /opt/airflow/dashboard_scripts/init_dashboard_sample.py",
+        env={
+            "DASHBOARD_SAMPLE_FILE": "/opt/airflow/lakehouse/sample/sampled_500_2014J.csv"
+        },
+        append_env=True,
+    )
+
     import_ml_reports = BashOperator(
         task_id="import_ml_reports",
         bash_command="python /opt/airflow/dashboard_scripts/import_ml_reports.py",
@@ -230,6 +239,7 @@ with DAG(
         >> publish_gold
         >> quality_checks
         >> export_to_postgres
+        >> init_dashboard_sample
         >> import_ml_reports
         >> end
     )
